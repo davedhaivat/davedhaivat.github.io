@@ -32,4 +32,25 @@
     var h = document.documentElement, p = Math.round((h.scrollTop + innerHeight) / h.scrollHeight * 100);
     [50, 90].forEach(function (t) { if (p >= t && !seen[t]) { seen[t] = 1; send('scroll_depth', { percent: t }); } });
   }, { passive: true });
+
+  /* which project is being read: fires once per card after it has been at least half on screen for 2 seconds */
+  document.addEventListener('DOMContentLoaded', function () {
+    var cards = document.querySelectorAll('article.proj');
+    if (!cards.length || !('IntersectionObserver' in window)) return;
+    var timers = new WeakMap(), done = new WeakSet();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        var el = en.target;
+        if (en.isIntersecting && !done.has(el)) {
+          timers.set(el, setTimeout(function () {
+            done.add(el);
+            var h = el.querySelector('h3'), small = h && h.querySelector('small');
+            var name = h ? (h.childNodes[0] ? h.childNodes[0].textContent : h.textContent).trim() : 'unknown';
+            send('project_view', { project_name: name, project_type: el.getAttribute('data-tags') || '' });
+          }, 2000));
+        } else if (timers.has(el)) { clearTimeout(timers.get(el)); timers.delete(el); }
+      });
+    }, { threshold: 0.5 });
+    cards.forEach(function (c) { io.observe(c); });
+  });
 })();
